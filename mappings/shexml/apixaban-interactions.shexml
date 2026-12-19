@@ -1,0 +1,64 @@
+PREFIX : <http://example/>
+PREFIX dct: <http://purl.org/dc/terms/>
+PREFIX drug: <http://drug.uk/model/>
+PREFIX drug-instance: <http://drug.uk/>
+PREFIX interaction: <http://drug.uk/interaction/>
+PREFIX detail: <http://drug.uk/interaction/detail/>
+
+SOURCE interactionFile <https://raw.githubusercontent.com/Belamel/datasetsGtfs/refs/heads/main/apixaban-interactions.json>
+
+ITERATOR interactions <jsonpath: $.interactions[*]> {
+    FIELD id <id>
+    FIELD interactingDrugId <interactingDrugId>
+    FIELD interactantDrugId <interactantDrugId>
+
+    PUSHED_FIELD interactionId <id>
+    PUSHED_FIELD interactingDrugId <interactingDrugId>
+    PUSHED_FIELD interactantDrugId <interactantDrugId>
+
+    ITERATOR details <details[*]> {
+        FIELD detailId <id>
+        FIELD evidence <evidence>
+        FIELD description <description>
+        FIELD severity <severity>
+
+        POPPED_FIELD parentInteractionId <interactionId>
+        POPPED_FIELD parentInteractingDrugId <interactingDrugId>
+        POPPED_FIELD parentInteractantDrugId <interactantDrugId>
+    }
+}
+
+EXPRESSION interactionRows <interactionFile.interactions>
+
+EXPRESSION interactionURI <interactionRows.interactingDrugId + "-" + interactionRows.interactantDrugId>
+
+:Drug1 drug-instance:[interactionRows.interactingDrugId] {
+    a drug:Drug ;
+}
+
+:Drug2 drug-instance:[interactionRows.interactantDrugId] {
+    a drug:Drug ;
+}
+
+:Interaction interaction:[interactionURI] {
+    a drug:DrugInteraction ;
+
+    drug:interactingDrug
+        drug-instance:[interactionRows.interactingDrugId] ;
+
+    drug:interactingDrug
+        drug-instance:[interactionRows.interactantDrugId] ;
+
+    drug:interactionDetail
+        detail:[interactionRows.details.detailId] ;
+}
+
+:InteractionDetail detail:[interactionRows.details.detailId] {
+    a drug:InteractionDetail ;
+
+    drug:evidence [interactionRows.details.evidence] ;
+
+    drug:severity [interactionRows.details.severity] ;
+
+    dct:description [interactionRows.details.description] ;
+}

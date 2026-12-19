@@ -1,0 +1,74 @@
+
+BASE <http://drug.uk/>
+
+PREFIX iter: <http://w3id.org/sparql-generate/iter/>
+PREFIX fun: <http://w3id.org/sparql-generate/fn/>
+PREFIX drug: <http://drug.uk/model/>
+PREFIX dct: <http://purl.org/dc/terms/>
+
+GENERATE {
+    ?drug1 a drug:Drug .
+    ?drug2 a drug:Drug .
+
+    ?interactionIRI
+        a drug:DrugInteraction ;
+        drug:interactingDrug ?drug1, ?drug2 ;
+        drug:interactionDetail ?detailIRI .
+
+    ?detailIRI
+        a drug:InteractionDetail ;
+        drug:evidence ?evidence ;
+        drug:severity ?severity ;
+        dct:description ?description .
+}
+ITERATOR iter:JSONPath(
+    <https://raw.githubusercontent.com/Belamel/datasetsGtfs/main/cefadroxil-interactions.json>,
+    "$.interactions[*]"
+) AS ?interaction_json
+
+WHERE {
+    BIND(
+        IRI(CONCAT("http://drug.uk/",
+            STR(fun:JSONPath(?interaction_json, "$.interactingDrugId"))
+        )) AS ?drug1
+    )
+
+    BIND(
+        IRI(CONCAT("http://drug.uk/",
+            STR(fun:JSONPath(?interaction_json, "$.interactantDrugId"))
+        )) AS ?drug2
+    )
+
+    BIND(
+        IRI(CONCAT("http://drug.uk/interaction/",
+            STR(fun:JSONPath(?interaction_json, "$.interactingDrugId")),
+            "-",
+            STR(fun:JSONPath(?interaction_json, "$.interactantDrugId"))
+        )) AS ?interactionIRI
+    )
+
+    BIND(
+        fun:JSONPath(?interaction_json, "$.details[0].id")
+        AS ?detailId
+    )
+
+    BIND(
+        IRI(CONCAT("http://drug.uk/interaction/detail/", STR(?detailId)))
+        AS ?detailIRI
+    )
+
+    BIND(
+        fun:JSONPath(?interaction_json, "$.details[0].evidence")
+        AS ?evidence
+    )
+
+    BIND(
+        fun:JSONPath(?interaction_json, "$.details[0].severity")
+        AS ?severity
+    )
+
+    BIND(
+        fun:JSONPath(?interaction_json, "$.details[0].description")
+        AS ?description
+    )
+}
